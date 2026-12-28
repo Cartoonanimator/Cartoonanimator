@@ -16,7 +16,7 @@ select,button,input{font:inherit;color:var(--ink);background:var(--btn);border:2
 </style>
 <canvas id="c" width="540" height="960"></canvas>
 <div id="scenes"></div>
-<div><button data-a="play">▶ Play</button><button data-a="new">+ Scene</button><button data-a="cut">Delete scene</button><button data-a="bg">Background</button><button data-a="save" id="save" hidden>Save MP4</button></div>
+<div><button data-a="play">▶ Play</button><button data-a="new">+ Scene</button><button data-a="cut">Delete scene</button><button data-a="bg">Background</button><button data-a="save" id="save">Save MP4</button></div>
 <div><button data-a="add">+ Character</button><select id="face" aria-label="Expression"></select><label>Clothes <input type="color" id="tint"></label><button data-a="big">Bigger</button><button data-a="small">Smaller</button><button data-a="del">Remove</button><button data-a="left">⬅ Walk left</button><button data-a="right">Walk right ➡</button></div>
 <div><button data-a="car">+ Car</button><button data-a="tree">+ Tree</button><button data-a="house">+ House</button><button data-a="bench">+ Bench</button></div>
 <div><label>Sky <input type="color" id="sky" value="#bfe3ff"></label><label>Ground <input type="color" id="gnd" value="#79c267"></label></div>
@@ -80,6 +80,7 @@ function ui(){
 function frame(t,an){const i=Math.floor(t/2500),sc=S[i],prev=S[i-1],k=Math.min(1,t%2500/1800);
  paint(sc,sc.a.map(p=>{const q=prev&&prev.a.find(q=>q.id===p.id);return q?{...p,w:k<1&&Math.abs(p.x-q.x)>5?Math.sign(p.x-q.x):0,ph:t,x:q.x+(p.x-q.x)*k,y:q.y+(p.y-q.y)*k,s:q.s+(p.s-q.s)*k}:p}),an??t)}
 async function mp4(){
+ if(!dl){msg.textContent='Saving is not available here. Open the animator signed in on claude.ai, or screen record while it plays.';return}
  const cfg={codec:'avc1.42001f',width:540,height:960,bitrate:3e6,framerate:30};
  try{if(!window.Mp4Muxer||!window.VideoEncoder||!(await VideoEncoder.isConfigSupported(cfg)).supported)throw 0}catch(e){msg.textContent='This browser can’t make MP4 files. Open the animator in Chrome, or screen record while it plays.';return}
  playing=true;let data;
@@ -158,7 +159,7 @@ function record(){
   r.onstop=async()=>{try{await dl.save({filename:'cartoon.'+type.split('/')[1],data:new Blob(parts,{type})});msg.textContent='Video saved.'}catch(e){msg.textContent='The video was not saved. Press Save video to try again.'}};
   msg.textContent='Recording…';r.start();play(()=>r.stop())
  }catch(e){msg.textContent='This browser can’t record video. Use your phone’s screen recorder while it plays.'}}
-window.claude?.use('downloads').then(d=>{dl=d;document.getElementById('save').hidden=!d});
+window.claude?.use('downloads').then(d=>{dl=d});
 ui();
 </script>
 <div id="intro" role="dialog" aria-modal="true" style="position:fixed;inset:0;margin:0;padding:24px;background:var(--bg);flex-direction:column;align-items:center;z-index:9"></div>
@@ -166,7 +167,7 @@ ui();
 <script>
 (()=>{
 const HU={'▶ Play':'▶ Lejátszás','+ Scene':'+ Jelenet','Delete scene':'Jelenet törlése','Background':'Háttér','Save MP4':'MP4 mentése','+ Character':'+ Szereplő','Bigger':'Nagyobb','Smaller':'Kisebb','Remove':'Eltávolítás','⬅ Walk left':'⬅ Séta balra','Walk right ➡':'Séta jobbra ➡','+ Car':'+ Autó','+ Tree':'+ Fa','+ House':'+ Ház','+ Bench':'+ Pad','Apply map':'Pálya alkalmazása','Clothes':'Ruha','Sky':'Ég','Ground':'Talaj','Map stays for':'A pálya marad','scenes':'jelenetig',
-'Happy':'Vidám','Sad':'Szomorú','Angry':'Mérges','Shocked':'Döbbent','Laughing':'Nevet','Calm':'Nyugodt','Sleepy':'Álmos','Wink':'Kacsint','Your phone’s speech did not start, so this is cartoon babble.':'A telefon beszédhangja nem indult el, ezért rajzfilmes halandzsa szól.','Voice':'Hang','🔊 Hear':'🔊 Meghallgatás','Normal':'Normál','Child':'Gyerek','Deep':'Mély','Squeaky':'Cérnahang','Slow':'Lassú','Fast':'Gyors','Voices don’t work in this browser. Open the animator in Chrome.':'A hangok nem működnek ebben a böngészőben. Nyisd meg az animátort Chrome-ban.',
+'Happy':'Vidám','Sad':'Szomorú','Angry':'Mérges','Shocked':'Döbbent','Laughing':'Nevet','Calm':'Nyugodt','Sleepy':'Álmos','Wink':'Kacsint','Your phone’s speech did not start, so this is cartoon babble.':'A telefon beszédhangja nem indult el, ezért rajzfilmes halandzsa szól.','Saving is not available here. Open the animator signed in on claude.ai, or screen record while it plays.':'A mentés itt nem érhető el. Nyisd meg az animátort bejelentkezve a claude.ai oldalon, vagy vedd fel a képernyőt lejátszás közben.','Voice':'Hang','🔊 Hear':'🔊 Meghallgatás','Normal':'Normál','Child':'Gyerek','Deep':'Mély','Squeaky':'Cérnahang','Slow':'Lassú','Fast':'Gyors','Voices don’t work in this browser. Open the animator in Chrome.':'A hangok nem működnek ebben a böngészőben. Nyisd meg az animátort Chrome-ban.',
 'Drag characters. Add a scene, move them, then press Play.':'Húzd a szereplőket. Adj hozzá jelenetet, mozgasd őket, majd nyomd meg a Lejátszást.','Tap a character first.':'Először koppints egy szereplőre.','No room that way. Walk the other way.':'Arra nincs hely. Sétálj a másik irányba.','Walk added as a new scene. Press Play.':'A séta új jelenetként került be. Nyomd meg a Lejátszást.','This browser can’t make MP4 files. Open the animator in Chrome, or screen record while it plays.':'Ez a böngésző nem tud MP4-et készíteni. Nyisd meg Chrome-ban, vagy vedd fel a képernyőt lejátszás közben.','The MP4 could not be made. Press Save MP4 to try again.':'Az MP4 nem készült el. Próbáld újra az MP4 mentése gombbal.','The MP4 was not saved. Press Save MP4 to try again.':'Az MP4 nem lett elmentve. Próbáld újra az MP4 mentése gombbal.','MP4 saved.':'MP4 elmentve.'};
 const steps={en:['Tap a character to select it, then drag it. Change its face and clothes color below.','Press + Scene and move the characters. Play animates the change.','Build a map with sky, ground, trees, houses and benches. Apply map keeps it for several scenes.','Walk left or right moves a character or car. Save MP4 exports the video.'],
 hu:['Koppints egy szereplőre a kijelöléshez, majd húzd. Alul átállíthatod az arcát és a ruha színét.','Nyomd meg a + Jelenet gombot, és mozgasd a szereplőket. A Lejátszás animálja a változást.','Építs pályát éggel, talajjal, fákkal, házakkal és padokkal. A Pálya alkalmazása több jelenetre is megtartja.','A Séta balra vagy jobbra mozgatja a szereplőt vagy az autót. Az MP4 mentése elmenti a videót.']};
