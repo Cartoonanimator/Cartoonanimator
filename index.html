@@ -79,15 +79,32 @@ function ui(){
  const p=S[cur].a.find(p=>p.id===sel);for(const [id,i] of[['sky',0],['gnd',1]])document.getElementById(id).value=S[cur][id]||bgs[S[cur].bg][i];say.value=p?p.t:'';{const vs=document.getElementById('voice');vs.disabled=!p||!!p.o;vs.value=p&&p.v||0}say.disabled=!p;const f=document.getElementById('face'),t=document.getElementById('tint');if(f&&t){f.disabled=t.disabled=!p;if(p){f.value=p.m;t.value=typeof p.col=='string'?p.col:colors[p.col]}}paint(S[cur],S[cur].a,0);store()}
 function frame(t,an){const i=Math.floor(t/2500),sc=S[i],prev=S[i-1],k=Math.min(1,t%2500/1800);
  paint(sc,sc.a.map(p=>{const q=prev&&prev.a.find(q=>q.id===p.id);return q?{...p,w:k<1&&Math.abs(p.x-q.x)>5?Math.sign(p.x-q.x):0,ph:t,x:q.x+(p.x-q.x)*k,y:q.y+(p.y-q.y)*k,s:q.s+(p.s-q.s)*k}:p}),an??t)}
+const VOW={a:[650,1050],á:[800,1300],e:[550,1800],é:[420,2100],i:[300,2300],í:[280,2400],o:[470,850],ó:[420,780],ö:[420,1500],ő:[380,1550],u:[330,700],ú:[300,650],ü:[300,1750],ű:[280,1800]};
+const EN={a:[700,1700],e:[500,1900],i:[400,2000],o:[500,900],u:[600,1200],y:[320,2200]};
+function script(){const hu=document.documentElement.lang=='hu',notes=[],starts=[];let at=0;
+ for(const sc of S){starts.push(at);let t=.15;for(const p of sc.a){if(p.o||!p.t)continue;const tn=tones[p.v||0],step=.15/tn[2];
+   for(const w of p.t.toLowerCase().split(/\s+/)){const v=[...w].filter(ch=>(hu?VOW:EN)[ch]);(v.length?v:['e']).forEach((ch,i)=>{notes.push({at:at+t,len:step,hz:180*tn[1]*(i?1:1.12),f:(hu?VOW:EN)[ch]||[500,1500]});t+=step});t+=.07}t+=.25}
+  at+=Math.max(2.5,t+.2)}
+ return{notes,starts,total:at}}
+async function sound(sc){const a=new OfflineAudioContext(1,Math.ceil(sc.total*48000),48000);
+ for(const n of sc.notes){const o=a.createOscillator(),g=a.createGain();o.type='sawtooth';o.frequency.value=n.hz;g.gain.setValueAtTime(0,n.at);g.gain.linearRampToValueAtTime(.9,n.at+.02);g.gain.linearRampToValueAtTime(0,n.at+n.len*.95);
+  for(const hz of n.f){const b=a.createBiquadFilter();b.type='bandpass';b.frequency.value=hz;b.Q.value=7;o.connect(b).connect(g)}
+  g.connect(a.destination);o.start(n.at);o.stop(n.at+n.len)}
+ return(await a.startRendering()).getChannelData(0)}
 async function mp4(){
  if(!dl){msg.textContent='Saving is not available here. Open the animator signed in on claude.ai, or screen record while it plays.';return}
  const cfg={codec:'avc1.42001f',width:540,height:960,bitrate:3e6,framerate:30};
  try{if(!window.Mp4Muxer||!window.VideoEncoder||!(await VideoEncoder.isConfigSupported(cfg)).supported)throw 0}catch(e){msg.textContent='This browser can’t make MP4 files. Open the animator in Chrome, or screen record while it plays.';return}
  playing=true;let data;
- try{const m=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:540,height:960},fastStart:'in-memory'});let bad;
+ try{const plan=script(),au={sampleRate:48000,numberOfChannels:1,bitrate:96000};let codec='mp4a.40.2';
+  if(!(await AudioEncoder.isConfigSupported({...au,codec})).supported)codec='opus';
+  const m=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:540,height:960},audio:{codec:codec=='opus'?'opus':'aac',numberOfChannels:1,sampleRate:48000},fastStart:'in-memory'});let bad;
+  const pcm=await sound(plan),ae=new AudioEncoder({output:(c,d)=>m.addAudioChunk(c,d),error:e=>bad=e});ae.configure({...au,codec});
+  for(let i=0;i<pcm.length;i+=4800){const part=pcm.slice(i,i+4800),d=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:part.length,numberOfChannels:1,timestamp:Math.round(i/48000*1e6),data:part});ae.encode(d);d.close()}
+  await ae.flush();
   const enc=new VideoEncoder({output:(c,d)=>m.addVideoChunk(c,d),error:e=>bad=e});enc.configure(cfg);
-  const total=S.length*75;
-  for(let n=0;n<total;n++){frame(n*1000/30);const f=new VideoFrame(c,{timestamp:Math.round(n*1e6/30),duration:33333});enc.encode(f,{keyFrame:n%60==0});f.close();
+  const total=Math.floor(plan.total*30);let si=0;
+  for(let n=0;n<total;n++){while(si+1<S.length&&n/30>=plan.starts[si+1])si++;frame(si*2500+Math.min(2499,(n/30-plan.starts[si])*1000),n*1000/30);const f=new VideoFrame(c,{timestamp:Math.round(n*1e6/30),duration:33333});enc.encode(f,{keyFrame:n%60==0});f.close();
    if(n%10==0){msg.textContent='Making MP4… '+Math.round(n/total*100)+'%';await new Promise(r=>setTimeout(r))}
    while(enc.encodeQueueSize>8&&!bad)await new Promise(r=>setTimeout(r,10));if(bad)throw bad}
   await enc.flush();m.finalize();data=new Blob([m.target.buffer],{type:'video/mp4'})
@@ -159,7 +176,8 @@ function record(){
   r.onstop=async()=>{try{await dl.save({filename:'cartoon.'+type.split('/')[1],data:new Blob(parts,{type})});msg.textContent='Video saved.'}catch(e){msg.textContent='The video was not saved. Press Save video to try again.'}};
   msg.textContent='Recording…';r.start();play(()=>r.stop())
  }catch(e){msg.textContent='This browser can’t record video. Use your phone’s screen recorder while it plays.'}}
-window.claude?.use('downloads').then(d=>{dl=d});
+if(typeof window.claude?.use!='function')dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove()}};
+else window.claude.use('downloads').then(d=>{dl=d});
 ui();
 </script>
 <div id="intro" role="dialog" aria-modal="true" style="position:fixed;inset:0;margin:0;padding:24px;background:var(--bg);flex-direction:column;align-items:center;z-index:9"></div>
